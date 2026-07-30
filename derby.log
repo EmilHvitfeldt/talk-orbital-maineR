@@ -1,0 +1,13 @@
+----------------------------------------------------------------
+Thu Oct 16 12:53:51 PDT 2025:
+Booting Derby version The Apache Software Foundation - Apache Derby - 10.14.2.0 - (1828579): instance a816c00e-0199-ee95-fcf5-00005af87798 
+on database directory memory:/Users/emilhvitfeldt/Desktop/talk-orbital-positconf/databaseName=metastore_db with class loader org.apache.spark.sql.hive.client.IsolatedClientLoader$$anon$1@4e16c65b 
+Loaded from file:/Users/emilhvitfeldt/spark/spark-3.3.4-bin-hadoop3/jars/derby-10.14.2.0.jar
+java.vendor=Oracle Corporation
+java.runtime.version=1.8.0_461-b11
+user.dir=/Users/emilhvitfeldt/Desktop/talk-orbital-positconf
+os.name=Mac OS X
+os.arch=aarch64
+os.version=15.6
+derby.system.home=null
+Database Class Loader started - derby.database.classpath=''

@@ -1,0 +1,340 @@
+// Pond palette, plus Driftwood: a very light warm brown added as the page
+// background, so Fresh Grown is freed up to act as a pale accent.
+$colors: (
+  "driftwood": #f8f4ea,
+  "fresh-grown": #eff4bd,
+  "azeitona": #a2b447,
+  "fig-leaf": #556f30,
+  "moss-green": #23361a,
+  "wood-bark": #362f22,
+  "azul-petroleo": #516f7a
+);
+
+// legacy names kept as aliases so existing .text-* / .hl-* classes still work.
+// Kept out of $colors so the --pond-* custom properties below stay a clean,
+// non-duplicated set of the seven real palette entries.
+$legacy-colors: (
+  "lightyellow": #23361a,
+  "yellow": #556f30,
+  "orange": #556f30,
+  "green": #556f30,
+  "purple": #23361a,
+  "lightpink": #516f7a,
+  "grey": #516f7a,
+  "black": #000000,
+  "purple-dark": #f8f4ea
+);
+
+@import url('https://fonts.googleapis.com/css2?family=Carattere&family=Source+Code+Pro:ital,wght@0,200..900;1,200..900&display=swap');
+
+/*-- scss:functions --*/
+
+@function theme-color($color) {
+  @return map-get(map-merge($colors, $legacy-colors), $color);
+}
+
+// https://codepen.io/acezard/details/MymqWO
+@function stroke($stroke, $color) {
+  $shadow: (
+  );
+$from: $stroke*-1;
+
+@for $i from $from through $stroke {
+  @for $j from $from through $stroke {
+    $shadow: append($shadow, $i*1px $j*1px 0 $color, comma);
+  }
+}
+
+@return $shadow;
+}
+
+@mixin stroke($stroke, $color) {
+  text-shadow: stroke($stroke, $color);
+}
+
+/*-- scss:defaults --*/
+
+$body-bg: theme-color("driftwood");
+$body-color: theme-color("moss-green");
+$link-color: theme-color("fig-leaf");
+$code-color: theme-color("fig-leaf");
+$font-family-monospace: "Source Code Pro", monospace;
+
+/*-- scss:rules --*/
+
+// Expose the palette to plain CSS (css/demos.css) and to the animation modules
+// in js/, which set colours as inline styles. The -rgb triples exist so those
+// consumers can build translucent fills with rgba().
+:root {
+  @each $name, $color in $colors {
+    --pond-#{$name}: #{$color};
+    --pond-#{$name}-rgb: #{red($color)}, #{green($color)}, #{blue($color)};
+  }
+}
+
+@each $name, $color in map-merge($colors, $legacy-colors) {
+  .text-#{$name} {
+    color: $color;
+  }
+
+  .bg-#{$name} {
+    background-color: $color;
+  }
+}
+
+.carattere {
+    font-size: 1.6em;
+    font-family: "Carattere", system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+
+}
+
+.title {
+  font-family: "Carattere", system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  color: theme-color("azeitona");
+  @include stroke(2, theme-color("moss-green"));
+}
+
+.reveal {
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+  font-size: 1.6em;
+  font-family: "Carattere", system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  color: theme-color("fig-leaf");
+  }
+
+  h3 {
+    color: theme-color("azul-petroleo");
+  }
+
+
+  // stop height restriction on code chunks 
+  pre.sourceCode code {
+    max-height: 1000px;
+  }
+
+  pre code {
+    max-height: 500px;
+  }
+
+  // code chunks
+  div.sourceCode code,
+  div.sourceCode,
+  pre,
+  pre code,
+  .column-output-location .column:first-of-type div.sourceCode {
+    background-color: rgba(0, 0, 0, 0);
+    border: none;
+  }
+
+  .slides section .fragment {
+    &.tmp-hl-orange {
+      opacity: 1;
+      visibility: inherit;
+
+      &.current-fragment {
+        color: theme-color("orange");
+      }
+    }
+
+    &.hl-orange {
+      opacity: 1;
+      visibility: inherit;
+
+      &.visible,
+      &.current-fragment {
+        color: theme-color("orange");
+
+      }
+    }
+
+    &.hl-purple {
+      opacity: 1;
+      visibility: inherit;
+
+      &.visible,
+      &.current-fragment {
+        color: theme-color("azul-petroleo");
+      }
+    }
+
+  }
+}
+
+// code highlighting
+pre>code.sourceCode>span {
+  color: $body-color;
+}
+
+code span {
+
+  // strings, numbers
+  &.dv,
+  &.fl,
+  &.cn,
+  &.st {
+    color: theme-color("fig-leaf");
+  }
+
+  // function names, variables
+  &.fu,
+  &.va {
+    color: theme-color("azul-petroleo");
+  }
+
+  &.ot,
+  &.sc {
+    color: theme-color("moss-green");
+  }
+
+  // arguments, control flow
+  &.at,
+  &.cf {
+    color: theme-color("wood-bark");
+  }
+
+  // comments: muted, but still legible on Fresh Grown
+  &.co,
+  &.an {
+    color: mix(theme-color("azul-petroleo"), theme-color("driftwood"), 75%);
+  }
+}
+
+// custom monospaced text
+.mono {
+  font-family: monospace;
+
+  p {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  &.margin p {
+    margin-top: 16px;
+  }
+}
+
+// Background images
+@mixin background-full {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+@mixin theme-slide($number) {
+  .theme#{$number} {
+    &:is(.slide-background) {
+      background-image: url('../../../../../assets/SVG/theme#{$number}.svg');
+      @include background-full;
+    }
+  }
+}
+
+@for $i from 1 through 13 {
+  @include theme-slide($i);
+}
+
+// Shinylive
+.shinylive-wrapper {
+  height: 600px;
+}
+
+.size40>* {
+  font-size: 40px;
+}
+
+.highlight-last {
+  .current-fragment {
+    color: theme-color("lightpink");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Persistent auto-animate elements
+//
+// One cast of four rounded blobs (data-id b1..b4) travels through the deck.
+// Identity (colour, shape) lives here, keyed on data-id.
+// Geometry (left/top/width/height) lives inline on each slide.
+// ---------------------------------------------------------------------------
+
+.blob {
+  position: absolute;
+  z-index: -1;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 44px;
+  border: 2px solid transparent;
+}
+
+// a blob that carries text or code sits above the slide background
+.blob.card {
+  z-index: 0;
+
+  &:has(pre) {
+    border-radius: 16px;
+  }
+
+  h3 {
+    margin: 0;
+    padding: 22px 28px 0;
+    text-align: center;
+  }
+
+  >div,
+  >pre,
+  >p {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+}
+
+// the four members of the cast
+$blobs: (
+  "b1": theme-color("azeitona"),
+  "b2": theme-color("fig-leaf"),
+  "b3": theme-color("azul-petroleo"),
+  "b4": theme-color("wood-bark")
+);
+
+@each $id, $color in $blobs {
+  .blob[data-id="#{$id}"] {
+    background: rgba($color, 0.18);
+    border-color: rgba($color, 0.55);
+  }
+
+  // code panels read better on a slightly deeper wash
+  .blob.card[data-id="#{$id}"]:has(pre) {
+    background: rgba($color, 0.1);
+  }
+
+  // saturated variant for purely decorative moments
+  .blob.solid[data-id="#{$id}"] {
+    background: rgba($color, 0.8);
+    border-color: rgba($color, 0.8);
+  }
+}
+
+// Backend rail: one pill per prediction backend, the active one lit up.
+.pill {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(35, 54, 26, 0.08);
+  color: rgba(35, 54, 26, 0.45);
+  font-family: $font-family-monospace;
+  font-size: 16px;
+  line-height: 34px;
+  text-align: center;
+}
+
+.pill.on {
+  line-height: 42px;
+  font-size: 18px;
+  background: theme-color("fig-leaf");
+  color: theme-color("fresh-grown");
+  box-shadow: 0 0 28px rgba(85, 111, 48, 0.35);
+}

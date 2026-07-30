@@ -1,0 +1,1386 @@
+---
+format:
+  revealjs: 
+    theme: [default, styles.scss, css/demos.css]
+    width: 1280
+    height: 720
+    auto-animate-duration: 0.9
+    auto-animate-easing: cubic-bezier(0.22, 1, 0.36, 1)
+    # anime.js drives the tidy-animations modules below
+    include-in-header:
+      - "js/anime.html"
+    include-after-body:
+      - "all-the-js-code.html"
+      - "js/infra.html"
+      - "js/orbital-codegen.html"
+      - "js/orbital-casewhen.html"
+      - "js/orbital-separate-trees.html"
+pagetitle: "Tidypredict with recipes, turning workflow to SQL, spark, duckdb and beyond"
+echo: true
+code-line-numbers: false
+menu: false
+code-copy: false
+progress: false
+cache: true
+filters:
+  - shinylive
+---
+
+## {.center auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:40px; top:420px; width:220px; height:150px;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:40px; top:590px; width:340px; height:90px;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1020px; top:420px; width:220px; height:150px;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:900px; top:590px; width:340px; height:90px;"}
+:::
+
+:::: {.r-fit-text .title}
+Modeling the modeling
+:::
+
+:::: {.r-fit-text .title style="margin-top: -75px;"}
+into the database with
+:::
+
+:::: {.title style="font-size: 250px; text-align: center; margin-top: -100px;"}
+orbital
+:::
+
+## {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px;"}
+:::
+
+```{r}
+library(tidymodels)
+library(bonsai)
+
+set.seed(1234)
+
+data(penguins, package = "modeldata")
+
+penguins_split <- initial_split(drop_na(penguins, body_mass_g))
+penguins_train <- training(penguins_split)
+penguins_test <- testing(penguins_split)
+
+rec_spec <- recipe(body_mass_g ~ ., data = penguins_train) |>
+  step_unknown(all_nominal_predictors()) |>
+  step_impute_median(all_numeric_predictors()) |>
+  step_dummy(all_nominal_predictors()) |>
+  step_nzv(all_predictors()) |>
+  step_scale(all_numeric_predictors()) |>
+  step_center(all_numeric_predictors()) |>
+  step_corr(all_predictors(), threshold = 0.5)
+
+tree_spec <- decision_tree(tree_depth = 2) |>
+  set_mode("regression") |>
+  set_engine("partykit")
+
+wf_spec <- workflow(rec_spec, tree_spec)
+wf_fit <- fit(wf_spec, penguins_train)
+```
+
+## {auto-animate="true"}
+
+::: {.blob .card data-id="b1" style="left:80px; top:70px; width:1120px; height:170px; display:flex; align-items:center; justify-content:center;"}
+[You have your final model]{style="font-size: 64px;"}
+:::
+
+::: {.blob .card .fragment fragment-index="1" data-id="b2" style="left:80px; top:270px; width:480px; height:150px; display:flex; align-items:center; justify-content:center;"}
+[What now?]{style="font-size: 56px;"}
+:::
+
+::: {.blob .card .fragment fragment-index="2" data-id="b3" style="left:600px; top:270px; width:600px; height:360px; display:flex; align-items:center; justify-content:center;"}
+[prediction]{.text-orange .carattere style="font-size: 120px;"}
+:::
+
+::: {.blob .solid .fragment fragment-index="2" data-id="b4" style="left:80px; top:450px; width:480px; height:180px;"}
+:::
+
+## {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:860px; top:110px; width:360px; height:200px;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:860px; top:340px; width:170px; height:170px;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1050px; top:340px; width:170px; height:170px;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:860px; top:540px; width:360px; height:100px;"}
+:::
+
+:::: {style="height: 125px"}
+:::
+
+```{r}
+predict(wf_fit, penguins_test)
+```
+
+##
+
+:::: {.columns}
+:::: {.column}
+
+:::: r-fit-text
+[{tidypredict}]{.text-lightpink}
+:::
+
+>  Enables running predictions inside databases
+
+1. Parses model
+2. extract sufficient information
+3. creates R formula that can be translated to SQL
+
+:::
+:::: {.column}
+
+![](logo.png)
+:::
+:::
+
+## 
+
+:::: {style="text-align: center;"}
+{tidypredict} offers support for many types of models
+:::
+
+:::: {.columns style="font-size: 0.9em;"}
+:::: {.column}
+
+- Linear Regression - `lm()`
+- Generalized Linear model - `glm()`
+- Elastic net models - `glmnet::glmnet()`
+- Random Forest models - `randomForest::randomForest()`
+- Random Forest models, via `ranger` - `ranger::ranger()`
+- MARS models - `earth::earth()`
+:::
+:::: {.column}
+
+- Decision tree models - `rpart::rpart()`
+- XGBoost models - `xgboost::xgb.Booster`
+- LightGBM models - `lightgbm::lgb.Booster`
+- CatBoost models - `catboost::catboost.Model`
+- Cubist models - `Cubist::cubist()`
+- Tree models, via `partykit` - `partykit::ctree()`
+:::
+:::
+
+##
+
+:::: {style="text-align: center;"}
+and the development version adds a lot more
+:::
+
+:::: {.columns style="font-size: 0.9em;"}
+:::: {.column}
+
+- Quantile regression - `quantreg::rq()`
+- Multinomial models - `nnet::multinom()`, multinomial `glmnet::glmnet()`
+- Naive Bayes - `klaR::NaiveBayes()`
+- Null models - `parsnip::nullmodel()`
+- Partial least squares - `mixOmics::pls()` and friends
+- Linear SVMs - `kernlab::ksvm()`, `LiblineaR::LiblineaR()`
+- Logistic regression - `LiblineaR::LiblineaR()`
+:::
+:::: {.column}
+
+- Discriminant analysis - `MASS::lda()`, `mda::fda()`, `sda::sda()`, `sparsediscrim`
+- C5.0 trees and rules - `C50::C5.0()`
+- Rule-based models - `xrf::xrf()`, `h2o::h2o.rulefit()`
+- Oblique random forest - `aorsf::orsf()`
+- Random forest, via `partykit` - `partykit::cforest()`
+- Boosted trees - `mboost::blackboost()`, H2O GBM
+:::
+:::
+
+## Why this talk? {auto-animate="true"}
+
+::: {.blob .card data-id="b1" style="left:80px; top:150px; width:1120px; height:120px; display:flex; align-items:center; justify-content:center;"}
+[{tidypredict} is limited to 1 equation which makes:]{style="font-size: 44px;"}
+:::
+
+::: {.blob .card .fragment data-id="b2" style="left:80px; top:310px; width:350px; height:300px; display:flex; align-items:center; justify-content:center; text-align:center;"}
+[pre and post processing very hard]{style="font-size: 36px;"}
+:::
+
+::: {.blob .card .fragment data-id="b3" style="left:465px; top:310px; width:350px; height:300px; display:flex; align-items:center; justify-content:center; text-align:center;"}
+[redundant calculations]{style="font-size: 36px;"}
+:::
+
+::: {.blob .card .fragment data-id="b4" style="left:850px; top:310px; width:350px; height:300px; display:flex; align-items:center; justify-content:center; text-align:center;"}
+[classification probabilities awkward]{style="font-size: 36px;"}
+:::
+
+## How does it work? {auto-animate="true"}
+
+:::: {.blob .card data-id="b1" style="left:80px; top:170px; width:1020px; height:440px;"}
+```md
+Fitted party:
+[1] root
+|   [2] bill_length_mm <= -0.22359
+|   |   [3] sex_male <= -0.92289: 3414.552 (n = 67, err = 8536436.6)
+|   |   [4] sex_male > -0.92289: 3989.205 (n = 44, err = 5141747.2)
+|   [5] bill_length_mm > -0.22359
+|   |   [6] species_Chinstrap <= -0.48558: 4968.182 (n = 99, err = 26352272.7)
+|   |   [7] species_Chinstrap > -0.48558: 3783.152 (n = 46, err = 6315067.9)
+```
+::::
+
+::: {.blob .solid data-id="b2" style="left:1160px; top:230px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1160px; top:310px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1160px; top:390px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+## How does it work? {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:1160px; top:230px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+:::: {.blob .card data-id="b2" style="left:80px; top:170px; width:1020px; height:440px;"}
+```r
+if (bill_length_mm <= -0.2235864) {
+  if(sex_male <= -0.92289) {
+    return(3414.552)
+  } else {
+    return(3989.205)
+  }
+} else {
+  if (species_Chinstrap <= -0.48558) {
+    return(4968.182)
+  } else {
+    return(3783.152)
+  }
+}
+```
+::::
+
+::: {.blob .solid data-id="b3" style="left:1160px; top:310px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1160px; top:390px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+## How does it work? {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:1160px; top:230px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1160px; top:310px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+:::: {.blob .card data-id="b3" style="left:80px; top:170px; width:1020px; height:440px;"}
+```r
+case_when(
+  sex_male <= -0.9228935 & bill_length_mm <= -0.2235864 ~ 3414.552,
+  sex_male > -0.9228935 & bill_length_mm <= -0.2235864 ~ 3989.205,
+  species_Chinstrap <= -0.4855824 & bill_length_mm > -0.2235864 ~ 4968.182,
+  species_Chinstrap > -0.4855824 & bill_length_mm > -0.2235864 ~ 3783.152
+)
+```
+::::
+
+::: {.blob .solid data-id="b4" style="left:1160px; top:390px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+## How do workflows work? {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:1160px; top:230px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1160px; top:310px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1160px; top:390px; width:44px; height:44px; border-radius:50%;"}
+:::
+
+:::: {.blob .card data-id="b4" style="left:80px; top:170px; width:1020px; height:440px;"}
+```r
+rec_spec <- recipe(body_mass_g ~ ., data = penguins_train) |>
+  step_unknown(all_nominal_predictors()) |>
+  step_impute_median(all_numeric_predictors()) |>
+  step_dummy(all_nominal_predictors()) |>
+  step_nzv(all_predictors()) |>
+  step_scale(all_numeric_predictors()) |>
+  step_center(all_numeric_predictors()) |>
+  step_corr(all_predictors(), threshold = 0.5)
+
+tree_spec <- decision_tree(tree_depth = 2) |>
+  set_mode("regression") |>
+  set_engine("partykit")
+
+wf_spec <- workflow(rec_spec, tree_spec)
+```
+::::
+
+## {.oc-slide}
+
+::: {.oc-stage-wrap}
+<div id="oc-title" class="oc-title"></div>
+<div id="oc-stage"></div>
+:::
+
+[]{.fragment .oc-frag id="oc-unknown"}
+[]{.fragment .oc-frag id="oc-impute"}
+[]{.fragment .oc-frag id="oc-dummy"}
+[]{.fragment .oc-frag id="oc-scale"}
+[]{.fragment .oc-frag id="oc-center"}
+[]{.fragment .oc-frag id="oc-model"}
+[]{.fragment .oc-frag id="oc-terms-setup"}
+[]{.fragment .oc-frag id="oc-trace-model"}
+[]{.fragment .oc-frag id="oc-trace-center-rhs"}
+[]{.fragment .oc-frag id="oc-trace-center-lhs"}
+[]{.fragment .oc-frag id="oc-trace-scale-rhs"}
+[]{.fragment .oc-frag id="oc-trace-scale-lhs"}
+[]{.fragment .oc-frag id="oc-trace-dummy-rhs"}
+[]{.fragment .oc-frag id="oc-trace-dummy-lhs"}
+[]{.fragment .oc-frag id="oc-trace-impute-rhs"}
+[]{.fragment .oc-frag id="oc-trace-impute-lhs"}
+[]{.fragment .oc-frag id="oc-trace-unknown-rhs"}
+[]{.fragment .oc-frag id="oc-trace-unknown-lhs"}
+[]{.fragment .oc-frag id="oc-final"}
+
+## using orbital 
+
+use main function `orbital()` on fitted workflow
+
+```{r}
+library(orbital)
+
+orbital_obj <- orbital(wf_fit)
+orbital_obj
+```
+
+:::: fragment
+
+```md
+── orbital Object ────────────────────────────────────────────────────────────────────────────────
+• species = dplyr::if_else(is.na(species), "unknown", species)
+• sex = dplyr::if_else(is.na(sex), "unknown", sex)
+• bill_length_mm = dplyr::if_else(is.na(bill_length_mm), 44.5, bill_length_mm)
+• species_Chinstrap = as.numeric(species == "Chinstrap")
+• sex_male = as.numeric(sex == "male")
+• bill_length_mm = bill_length_mm / 5.478623
+• species_Chinstrap = species_Chinstrap / 0.4001953
+• sex_male = sex_male / 0.5002297
+• bill_length_mm = bill_length_mm - 8.012036
+• species_Chinstrap = species_Chinstrap - 0.4978039
+• sex_male = sex_male - 0.9448784
+• .pred = dplyr::case_when(sex_male <= -1.021717 & bill_length_mm <= -0.2174746 ~ 3394.141, 
+sex_male > -1.021717 & bill_length_mm <= -0.2174746 ~ 3985.096, species_Chinstrap <= -0.4917015 & 
+bill_length_mm > -0.2174746 ~ 4980.376, species_Chinstrap > -0.4917015 & bill_length_mm > 
+-0.2174746 ~ 3757.979)
+──────────────────────────────────────────────────────────────────────────────────────────────────
+12 equations in total.
+```
+:::
+
+# Optimizations
+
+## {.ocw-slide}
+
+::: {.ocw-stage-wrap}
+<div id="ocw-title" class="ocw-title"></div>
+<div id="ocw-stage"></div>
+:::
+
+[]{.fragment .ocw-frag id="ocw-redundant"}
+[]{.fragment .ocw-frag id="ocw-copy"}
+[]{.fragment .ocw-frag id="ocw-wrap"}
+[]{.fragment .ocw-frag id="ocw-nest"}
+[]{.fragment .ocw-frag id="ocw-strip"}
+[]{.fragment .ocw-frag id="ocw-default"}
+[]{.fragment .ocw-frag id="ocw-done"}
+
+## {auto-animate="true"}
+
+::: {.blob .card data-id="b1" style="left:96px; top:150px; width:520px; height:220px; display:flex; align-items:center; justify-content:center;"}
+<h3 style="padding-top: 0;">Prediction</h3>
+:::
+
+::: {.blob .card data-id="b3" style="left:664px; top:150px; width:520px; height:220px; display:flex; align-items:center; justify-content:center;"}
+<h3 style="padding-top: 0;">Code Generation</h3>
+:::
+
+::: {.blob .solid data-id="b2" style="left:96px; top:400px; width:520px; height:220px;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:664px; top:400px; width:520px; height:220px;"}
+:::
+
+## {auto-animate="true"}
+
+::: {.blob .card data-id="b1" style="left:96px; top:120px; width:1000px; height:500px;"}
+<h3>Prediction</h3>
+
+```{r}
+predict(orbital_obj, penguins_test)
+```
+:::
+
+::: {.blob .solid data-id="b3" style="left:1128px; top:120px; width:56px; height:155px;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1128px; top:292px; width:56px; height:155px;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1128px; top:464px; width:56px; height:156px;"}
+:::
+
+## {auto-animate="true"}
+
+::: {.blob .solid data-id="b2" style="left:420px; top:680px; width:110px; height:14px;"}
+:::
+
+::: {.blob .solid data-id="b1" style="left:540px; top:680px; width:110px; height:14px;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:660px; top:680px; width:110px; height:14px;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:780px; top:680px; width:110px; height:14px;"}
+:::
+
+:::: {.columns}
+:::: {.column}
+
+:::: {style="height: 100px"}
+:::
+
+```{r}
+predict(wf_fit, penguins_test)
+```
+
+:::
+:::: {.column}
+
+:::: {style="height: 100px"}
+:::
+
+```{r}
+predict(orbital_obj, penguins_test)
+```
+
+:::
+:::
+
+## predicting with tibble {auto-animate="true"}
+
+::: {.pill .on data-id="pill-tibble" style="left:140px; top:652px; width:200px; height:42px;"}
+tibble
+:::
+
+::: {.pill data-id="pill-SQL" style="left:350px; top:656px; width:180px; height:34px;"}
+SQL
+:::
+
+::: {.pill data-id="pill-spark" style="left:550px; top:656px; width:180px; height:34px;"}
+spark
+:::
+
+::: {.pill data-id="pill-duckdb" style="left:750px; top:656px; width:180px; height:34px;"}
+duckdb
+:::
+
+::: {.pill data-id="pill-arrow" style="left:950px; top:656px; width:180px; height:34px;"}
+arrow
+:::
+
+```{r}
+#| output-location: column
+new_penguins <- penguins_test
+
+predict(orbital_obj, new_penguins)
+```
+
+## predicting with SQL {auto-animate="true"}
+
+::: {.pill data-id="pill-tibble" style="left:150px; top:656px; width:180px; height:34px;"}
+tibble
+:::
+
+::: {.pill .on data-id="pill-SQL" style="left:340px; top:652px; width:200px; height:42px;"}
+SQL
+:::
+
+::: {.pill data-id="pill-spark" style="left:550px; top:656px; width:180px; height:34px;"}
+spark
+:::
+
+::: {.pill data-id="pill-duckdb" style="left:750px; top:656px; width:180px; height:34px;"}
+duckdb
+:::
+
+::: {.pill data-id="pill-arrow" style="left:950px; top:656px; width:180px; height:34px;"}
+arrow
+:::
+
+```{r}
+#| output-location: column
+library(dbplyr)
+library(RSQLite)
+library(DBI)
+
+con <- dbConnect(SQLite(), path = ":memory:")
+new_penguins <- copy_to(con, penguins_test)
+
+predict(orbital_obj, new_penguins)
+```
+
+## predicting with spark {auto-animate="true"}
+
+::: {.pill data-id="pill-tibble" style="left:150px; top:656px; width:180px; height:34px;"}
+tibble
+:::
+
+::: {.pill data-id="pill-SQL" style="left:350px; top:656px; width:180px; height:34px;"}
+SQL
+:::
+
+::: {.pill .on data-id="pill-spark" style="left:540px; top:652px; width:200px; height:42px;"}
+spark
+:::
+
+::: {.pill data-id="pill-duckdb" style="left:750px; top:656px; width:180px; height:34px;"}
+duckdb
+:::
+
+::: {.pill data-id="pill-arrow" style="left:950px; top:656px; width:180px; height:34px;"}
+arrow
+:::
+
+```{r}
+#| output-location: column
+library(sparklyr)
+
+con <- spark_connect(master = "local")
+new_penguins <- copy_to(con, penguins_test)
+
+predict(orbital_obj, new_penguins)
+```
+
+## predicting with duckdb {auto-animate="true"}
+
+::: {.pill data-id="pill-tibble" style="left:150px; top:656px; width:180px; height:34px;"}
+tibble
+:::
+
+::: {.pill data-id="pill-SQL" style="left:350px; top:656px; width:180px; height:34px;"}
+SQL
+:::
+
+::: {.pill data-id="pill-spark" style="left:550px; top:656px; width:180px; height:34px;"}
+spark
+:::
+
+::: {.pill .on data-id="pill-duckdb" style="left:740px; top:652px; width:200px; height:42px;"}
+duckdb
+:::
+
+::: {.pill data-id="pill-arrow" style="left:950px; top:656px; width:180px; height:34px;"}
+arrow
+:::
+
+```{r}
+#| output-location: column
+library(duckdb)
+
+con <- dbConnect(duckdb(dbdir = ":memory:"))
+new_penguins <- copy_to(con, penguins_test)
+
+predict(orbital_obj, new_penguins)
+```
+
+## predicting with arrow {auto-animate="true"}
+
+::: {.pill data-id="pill-tibble" style="left:150px; top:656px; width:180px; height:34px;"}
+tibble
+:::
+
+::: {.pill data-id="pill-SQL" style="left:350px; top:656px; width:180px; height:34px;"}
+SQL
+:::
+
+::: {.pill data-id="pill-spark" style="left:550px; top:656px; width:180px; height:34px;"}
+spark
+:::
+
+::: {.pill data-id="pill-duckdb" style="left:750px; top:656px; width:180px; height:34px;"}
+duckdb
+:::
+
+::: {.pill .on data-id="pill-arrow" style="left:940px; top:652px; width:200px; height:42px;"}
+arrow
+:::
+
+```{r}
+#| output-location: column
+library(arrow)
+
+new_penguins <- as_arrow_table(penguins_test)
+
+predict(orbital_obj, new_penguins)
+```
+
+## {auto-animate="true"}
+
+::: {.blob .card data-id="b1" style="left:96px; top:150px; width:520px; height:220px; display:flex; align-items:center; justify-content:center;"}
+<h3 style="padding-top: 0;">Prediction</h3>
+:::
+
+::: {.blob .card data-id="b3" style="left:664px; top:150px; width:520px; height:220px; display:flex; align-items:center; justify-content:center;"}
+<h3 style="padding-top: 0;">Code Generation</h3>
+:::
+
+::: {.blob .solid data-id="b2" style="left:96px; top:400px; width:520px; height:220px;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:664px; top:400px; width:520px; height:220px;"}
+:::
+
+## {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:96px; top:120px; width:56px; height:155px;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:96px; top:292px; width:56px; height:155px;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:96px; top:464px; width:56px; height:156px;"}
+:::
+
+::: {.blob .card data-id="b3" style="left:180px; top:120px; width:1004px; height:500px;"}
+<h3>Code Generation</h3>
+:::
+
+## Exporting SQL {auto-animate="true"}
+
+::: {.blob .solid data-id="b2" style="left:420px; top:680px; width:110px; height:14px;"}
+:::
+
+::: {.blob .solid data-id="b1" style="left:540px; top:680px; width:110px; height:14px;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:660px; top:680px; width:110px; height:14px;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:780px; top:680px; width:110px; height:14px;"}
+:::
+
+```{r}
+#| output-location: fragment
+con <- dbConnect(SQLite(), path = ":memory:")
+orbital_sql(orbital_obj, con)
+```
+
+## shiny app - function {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+`orbital_r_fun()` writes a plain R prediction function to a file
+
+```{r}
+orbital_r_fun(orbital_obj, file = "shiny-fun.R")
+```
+
+:::: {style="height: 25px"}
+:::
+
+:::: fragment
+```{r}
+#| echo: false
+readLines("shiny-fun.R") |> cat(sep = "\n")
+```
+:::
+
+## shiny app - UI {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```r
+library(shiny)
+
+selectInput("species", "species:", c("Adelie", "Gentoo", "Chinstrap"), "Adelie")
+selectInput("island", "island:", c("Torgersen", "Biscoe", "Dream"), "Dream")
+sliderInput("bill_length_mm", "bill_length_mm:", min = 1, max = 50, value = 20)
+sliderInput("bill_depth_mm", "bill_depth_mm:", min = 1, max = 50, value = 20)
+sliderInput("flipper_length_mm", "flipper_length_mm:", min = 1, max = 300, value = 20)
+selectInput("sex", "sex:", c("male", "female", NA), "male")
+
+textOutput("weight")
+```
+
+## shiny app - server {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```r
+library(dplyr)
+source("shiny-fun.R")
+
+output$weight <- renderText({
+  .pred <- orbital_predict(
+    data.frame(
+      species = input$species,
+      island = input$island,
+      bill_length_mm = input$bill_length_mm,
+      bill_depth_mm = input$bill_depth_mm,
+      flipper_length_mm = input$flipper_length_mm,
+      sex = input$sex
+    )
+  )
+
+  .pred
+})
+```
+
+## shiny app - live! {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```{shinylive-r}
+#| standalone: true
+library(shiny)
+library(bslib)
+library(dplyr)
+
+pond_theme <- bs_theme(
+  bg = "#f8f4ea",          # driftwood
+  fg = "#23361a",          # moss green
+  primary = "#556f30",     # fig leaf
+  secondary = "#516f7a",   # azul petroleo
+  "border-radius" = "18px"
+)
+
+ui <- page_fillable(
+  theme = pond_theme,
+  layout_columns(
+     card(
+      selectInput("species", "species:", c("Adelie", "Gentoo", "Chinstrap"), "Adelie"),
+      selectInput("island", "island:", c("Torgersen", "Biscoe", "Dream"), "Dream")
+     ),
+     card(
+       selectInput("sex", "sex:", c("male", "female", NA), "male"),
+       sliderInput("flipper_length_mm", "flipper_length_mm:", min = 1, max = 300, value = 20)
+     ),
+     card(
+      sliderInput("bill_length_mm", "bill_length_mm:", min = 1, max = 50, value = 20),
+      sliderInput("bill_depth_mm", "bill_depth_mm:", min = 1, max = 50, value = 20)
+     )
+  ),
+  card(
+    card_header("Predicted Weight"),
+    textOutput("weight")
+  ),
+  tags$head(tags$style("
+    body {font-size: 36px; background: #f8f4ea; color: #23361a;}
+    .card {
+      background: rgba(162, 180, 71, 0.18);   /* azeitona wash, as on the slides */
+      border: 2px solid rgba(162, 180, 71, 0.55);
+      border-radius: 18px;
+    }
+    div.card-header {
+      font-size: 36px !important;
+      background: transparent;
+      border-bottom: 2px solid rgba(85, 111, 48, 0.35);
+      color: #556f30;
+    }
+    .form-label, label {color: #23361a;}
+    .form-select, .form-control {
+      background: #f8f4ea;
+      border: 2px solid rgba(85, 111, 48, 0.45);
+      color: #23361a;
+    }
+    .irs--shiny .irs-bar, .irs--shiny .irs-handle > i:first-child,
+    .irs--shiny .irs-from, .irs--shiny .irs-to, .irs--shiny .irs-single {
+      background: #556f30; border-color: #556f30;
+    }
+    .shiny-text-output {color:#556F30; font-size: 100px; text-align: center;}
+  "))
+)
+
+server <- function(input, output) {
+
+  orbital_predict <- function(x) {
+    with(x, {
+       species = dplyr::if_else(is.na(species), "unknown", species)
+       sex = dplyr::if_else(is.na(sex), "unknown", sex)
+       bill_length_mm = dplyr::if_else(is.na(bill_length_mm), 43.3, bill_length_mm)
+       species_Chinstrap = as.numeric(species == "Chinstrap")
+       sex_male = as.numeric(sex == "male")
+       bill_length_mm = bill_length_mm / 5.53764488534842
+       species_Chinstrap = species_Chinstrap / 0.39721765160312
+       sex_male = sex_male / 0.500841815855869
+       bill_length_mm = bill_length_mm - 7.89221731979121
+       species_Chinstrap = species_Chinstrap - 0.491701461935901
+       sex_male = sex_male - 1.02171730434597
+       .pred = case_when(sex_male <= -1.02171730434597 & bill_length_mm <= -0.217474558216316 ~ 3394.140625, sex_male > -1.02171730434597 & bill_length_mm <= -0.217474558216316 ~ 3985.09615384615, species_Chinstrap <= -0.491701461935901 & bill_length_mm > -0.217474558216316 ~ 4980.37634408602, species_Chinstrap > -0.491701461935901 & bill_length_mm > -0.217474558216316 ~ 3757.97872340426)
+      .pred
+      })
+    }
+
+    output$weight <- renderText({
+      .pred <- orbital_predict(
+        data.frame(
+          species = input$species,
+          island = input$island,
+          bill_length_mm = input$bill_length_mm,
+          bill_depth_mm = input$bill_depth_mm,
+          flipper_length_mm = input$flipper_length_mm,
+          sex = input$sex
+        )
+      )
+
+      .pred
+    })
+}
+
+shinyApp(ui = ui, server = server)
+```
+
+## Pure Javascript prediction {auto-animate="true"}
+
+<iframe
+  width="100%"
+  height="540px"
+  frameborder="0"
+  src="js-example.html">
+</iframe>
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+## Why use this package? {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+:::: footer
+<https://orbital.tidymodels.org/articles/pros-cons.html>
+:::
+
+## Why use this package? {auto-animate="true"}
+
+::: {.blob .card data-id="b4" style="left:60px; top:150px; width:560px; height:470px;"}
+<h3>Cons</h3>
+
+- not all models and recipes are supported
+- don't get any input checking
+
+:::
+
+::: {.blob .solid data-id="b1" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+:::: footer
+<https://orbital.tidymodels.org/articles/pros-cons.html>
+:::
+
+## Why use this package? {auto-animate="true"}
+
+::: {.blob .card data-id="b4" style="left:60px; top:150px; width:560px; height:470px;"}
+<h3>Cons</h3>
+
+- not all models and recipes are supported
+- don't get any input checking
+
+:::
+
+::: {.blob .card data-id="b1" style="left:660px; top:150px; width:560px; height:470px;"}
+<h3>Pros</h3>
+
+- way smaller or no docker containers needed
+- predictions in databases
+- code generation
+- sometimes insane speed
+
+:::
+
+::: {.blob .solid data-id="b2" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+:::: footer
+<https://orbital.tidymodels.org/articles/pros-cons.html>
+:::
+
+## Why should I care to do this? {auto-animate="true"}
+
+::: {.blob .card data-id="b2" style="left:60px; top:150px; width:560px; height:470px;"}
+<h3>Ease of use</h3>
+
+- much simpler deployment method
+- possible way to avoid IT
+
+:::
+
+::: {.blob .solid data-id="b1" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+## Why should I care to do this? {auto-animate="true"}
+
+::: {.blob .card data-id="b2" style="left:60px; top:150px; width:560px; height:470px;"}
+<h3>Ease of use</h3>
+
+- much simpler deployment method
+- possible way to avoid IT
+
+:::
+
+::: {.blob .card data-id="b3" style="left:660px; top:150px; width:560px; height:470px;"}
+<h3>Speed</h3>
+
+- 2 hour model now runs in 24 seconds,
+- millions of predictions per second,
+- 100s of millions of observations
+
+:::
+
+::: {.blob .solid data-id="b1" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+## Classification example {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```{r}
+rec_spec <- recipe(species ~ sex + bill_length_mm + bill_depth_mm, data = penguins) |>
+  step_unknown(all_nominal_predictors()) |>
+  step_dummy(all_nominal_predictors()) |>
+  step_impute_mean(all_numeric_predictors()) |>
+  step_zv(all_predictors())
+
+lr_spec <- boost_tree() |>
+  set_mode("classification") |>
+  set_engine("xgboost")
+
+wf_spec <- workflow(rec_spec, lr_spec)
+wf_fit <- fit(wf_spec, data = penguins)
+```
+
+## Classification example {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```{r}
+orbital_obj <- orbital(wf_fit)
+orbital_obj
+```
+
+```md
+── orbital Object ──────────────────────────────────────────────────────────────────────────────────────────────────
+• sex = dplyr::if_else(is.na(sex), "unknown", sex)
+• sex_male = as.numeric(sex == "male")
+• sex_unknown = as.numeric(sex == "unknown")
+• bill_length_mm = dplyr::if_else(is.na(bill_length_mm), 43.92193, bill_length_mm)
+• bill_depth_mm = dplyr::if_else(is.na(bill_depth_mm), 17.15117, bill_depth_mm)
+• sex_male = dplyr::if_else(is.na(sex_male), 0.4883721, sex_male)
+• sex_unknown = dplyr::if_else(is.na(sex_unknown), 0.03197674, sex_unknown)
+• Adelie = 0 + dplyr::case_when((bill_depth_mm < 15.1 | is.na(bill_depth_mm)) & (bill_length_mm < 42.35 | is. ...
+• Chinstrap = 0 + dplyr::case_when((bill_length_mm < 42.35 | is.na(bill_length_mm)) & (bill_length_mm < 45.15 ...
+• Gentoo = 0 + dplyr::case_when((bill_length_mm < 39.3 | is.na(bill_length_mm)) & (bill_depth_mm < 16.45 | is ...
+• .pred_class = dplyr::case_when(Adelie > Chinstrap & Adelie > Gentoo ~ "Adelie", Chinstrap > Adelie & Chinst ...
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+11 equations in total.
+```
+
+## Classification example {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```{r}
+orbital_obj_prob <- orbital(wf_fit, type = c("class", "prob"))
+orbital_obj_prob
+```
+
+```md
+── orbital Object ──────────────────────────────────────────────────────────────────────────────────────────────────
+• sex = dplyr::if_else(is.na(sex), "unknown", sex)
+• sex_male = as.numeric(sex == "male")
+• sex_unknown = as.numeric(sex == "unknown")
+• bill_length_mm = dplyr::if_else(is.na(bill_length_mm), 43.92193, bill_length_mm)
+• bill_depth_mm = dplyr::if_else(is.na(bill_depth_mm), 17.15117, bill_depth_mm)
+• sex_male = dplyr::if_else(is.na(sex_male), 0.4883721, sex_male)
+• sex_unknown = dplyr::if_else(is.na(sex_unknown), 0.03197674, sex_unknown)
+• Adelie = 0 + dplyr::case_when((bill_depth_mm < 15.1 | is.na(bill_depth_mm)) & (bill_length_mm < 42.35 | is. ...
+• Chinstrap = 0 + dplyr::case_when((bill_length_mm < 42.35 | is.na(bill_length_mm)) & (bill_length_mm < 45.15 ...
+• Gentoo = 0 + dplyr::case_when((bill_length_mm < 39.3 | is.na(bill_length_mm)) & (bill_depth_mm < 16.45 | is ...
+• .pred_class = dplyr::case_when(Adelie > Chinstrap & Adelie > Gentoo ~ "Adelie", Chinstrap > Adelie & Chinst ...
+• norm = exp(Adelie) + exp(Chinstrap) + exp(Gentoo)
+• .pred_Adelie = exp(Adelie) / norm
+• .pred_Chinstrap = exp(Chinstrap) / norm
+• .pred_Gentoo = exp(Gentoo) / norm
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+15 equations in total.
+```
+
+## Augment support {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```{r}
+augment(orbital_obj, penguins)
+```
+
+## Augment support {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```{r}
+con <- dbConnect(SQLite(), path = ":memory:")
+new_penguins <- copy_to(con, penguins_test)
+augment(orbital_obj, new_penguins)
+```
+
+## Python support {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```py
+# Create a SciKit Learn Pipeline and Train it
+pipeline = Pipeline([
+    (
+        "preprocess",
+        ColumnTransformer(
+            [("scaler", StandardScaler(with_std=False), COLUMNS)],
+            remainder="passthrough",
+        ),
+    ),
+    ("linear_regression", LinearRegression()),   
+])
+pipeline.fit(X_train, y_train)
+
+# Convert it to an Orbital Pipeline
+orbital_pipeline = orbital.parse_pipeline(
+    pipeline,
+    features={
+        "sepal_length": orbital.types.DoubleColumnType(),
+        "sepal_width": orbital.types.DoubleColumnType(),
+        "petal_length": orbital.types.DoubleColumnType(),
+        "petal_width": orbital.types.DoubleColumnType(),
+    },
+)
+```
+
+## Python support {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+```py
+
+# Generate SQL
+sql = orbital.export_sql("DATA_TABLE", orbital_pipeline, dialect="duckdb")
+```
+
+```md
+>>> print(sql)
+SELECT ("t0"."sepal_length" - 5.809166666666666) * -0.11633479416518255 + 0.9916666666666668 +  
+       ("t0"."sepal_width" - 3.0616666666666665) * -0.05977785171980231 + 
+       ("t0"."petal_length" - 3.7266666666666666) * 0.25491374699772246 + 
+       ("t0"."petal_width" - 1.1833333333333333) * 0.5475959809777828 
+AS "variable" FROM "DATA_TABLE" AS "t0"
+
+```
+
+## tailor support {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+Tailor is the new post-processing package for tidymodels
+
+Since orbital 0.4.0, orbital works with tailor and most of its methods
+
+::: footer
+<https://tailor.tidymodels.org/>
+:::
+
+
+## Tree splitting {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+Available since orbital 0.5.0
+
+```r
+.pred = dplyr::case_when(
+  (Petal.Length < 2.45 | is.na(Petal.Length)) ~ -0.5555556,
+                         Petal.Length >= 2.45 ~ 0.5769231
+) +
+dplyr::case_when(
+  (Petal.Length < 2.45 | is.na(Petal.Length)) ~ -0.4346052,
+                         Petal.Length >= 2.45 ~ 0.4489912
+) +
+dplyr::case_when(
+  (Petal.Length < 2.45 | is.na(Petal.Length)) ~ -0.3736209,
+                         Petal.Length >= 2.45 ~ 0.3875872
+)
+```
+
+## Tree splitting {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+With `separate_trees = TRUE`, databases can take advantage of parallelism for further speed increases
+
+```r
+tree_1 = dplyr::case_when(
+  (Petal.Length < 2.45 | is.na(Petal.Length)) ~ -0.5555556,
+                         Petal.Length >= 2.45 ~ 0.5769231
+),
+tree_2 = dplyr::case_when(
+  (Petal.Length < 2.45 | is.na(Petal.Length)) ~ -0.4346052,
+                         Petal.Length >= 2.45 ~ 0.4489912
+),
+tree_3 = dplyr::case_when(
+  (Petal.Length < 2.45 | is.na(Petal.Length)) ~ -0.3736209,
+                         Petal.Length >= 2.45 ~ 0.3875872
+),
+.pred = tree_1 + tree_2 + tree_3
+```
+
+## {.st-slide}
+
+::: {.st-stage-wrap}
+<div id="st-title" class="st-title"></div>
+<div id="st-stage"></div>
+:::
+
+[]{.fragment .st-frag id="st-nest"}
+[]{.fragment .st-frag id="st-limit"}
+[]{.fragment .st-frag id="st-split"}
+[]{.fragment .st-frag id="st-parallel"}
+[]{.fragment .st-frag id="st-batch1"}
+[]{.fragment .st-frag id="st-batch2"}
+[]{.fragment .st-frag id="st-pred"}
+
+## {auto-animate="true"}
+
+::: {.blob .solid data-id="b1" style="left:980px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b2" style="left:1050px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b3" style="left:1120px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.blob .solid data-id="b4" style="left:1190px; top:30px; width:60px; height:60px; border-radius:50%;"}
+:::
+
+::: {.columns}
+::: {.column}
+
+:::: {style="height: 40px"}
+:::
+
+:::: {.carattere style="font-size: 160px;"}
+### Thank you!
+:::
+
+:::
+::: {.column}
+
+:::: {style="height: 150px"}
+:::
+
+- [Deploying Scikit-learn models for in-database scoring with Snowflake](https://posit.co/blog/snowflake-orbital-scikit-learn-models/)
+- [Running tidymodel prediction workflows inside databases with orbital and Snowflake](https://posit.co/blog/running-tidymodel-prediction-workflows-inside-databases/)
+- [Deploy R or Python models to production in Databricks using Orbital](https://posit.co/blog/databricks-orbital-r-python-model-deployment/)
+
+:::
+:::
